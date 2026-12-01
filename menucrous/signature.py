@@ -69,17 +69,43 @@ def depuis_dataurl(dataurl: str) -> str:
     return _cadrer(encre)
 
 
+SEUIL_ALPHA = 48  # SoWeSign affiche tout pixel d'alpha > 0 en noir plein
+
+
 def _cadrer(encre: Image.Image) -> str:
-    """Masque d'encre (blanc = trait) → trait noir centré dans le cadre transparent."""
+    """Masque d'encre (blanc = trait) → trait noir centré dans le cadre transparent.
+
+    Pas de LANCZOS : ses rebonds laissent autour du trait un liseré presque transparent
+    (alpha 1-30) que SoWeSign affiche en noir plein → « détourage ». BILINEAR (avec
+    pré-réduction par moyenne) ne déborde pas du trait.
+    """
     l, h = LARGEUR - 2 * MARGE, HAUTEUR - 2 * MARGE
     r = min(l / encre.width, h / encre.height)
-    encre = encre.resize((max(1, int(encre.width * r)), max(1, int(encre.height * r))), Image.LANCZOS)
+    encre = encre.resize((max(1, int(encre.width * r)), max(1, int(encre.height * r))),
+                         Image.BILINEAR, reducing_gap=2.0)
     cadre = Image.new("RGBA", (LARGEUR, HAUTEUR), (0, 0, 0, 0))
     noir = Image.new("RGBA", encre.size, (0, 0, 0, 255))
     cadre.paste(noir, ((LARGEUR - encre.width) // 2, (HAUTEUR - encre.height) // 2), encre)
+    return _png(_sans_voile(cadre))
+
+
+def _sans_voile(img: Image.Image) -> Image.Image:
+    """Supprime les pixels presque transparents (invisibles ici, noirs chez SoWeSign)."""
+    img = img.convert("RGBA")
+    img.putalpha(img.getchannel("A").point(lambda a: 0 if a < SEUIL_ALPHA else a))
+    return img
+
+
+def _png(img: Image.Image) -> str:
     buf = io.BytesIO()
-    cadre.save(buf, "PNG")
+    img.save(buf, "PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def nettoyer(dataurl: str) -> str:
+    """Signature déjà enregistrée (anciennes, faites avec LANCZOS) → sans liseré."""
+    img = Image.open(io.BytesIO(base64.b64decode(dataurl.split(",", 1)[1])))
+    return _png(_sans_voile(img))
 
 
 def apercu(dataurl: str) -> bytes:
@@ -94,7 +120,7 @@ def apercu(dataurl: str) -> bytes:
 def au_hasard(signatures: list[str]) -> str:
     if not signatures:
         raise SignatureInvalide("Aucune signature enregistrée : `/sws signature`")
-    return random.choice(signatures)
+    return nettoyer(random.choice(signatures))
 
 
 PAGE_DESSIN = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
