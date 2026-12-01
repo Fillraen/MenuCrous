@@ -301,7 +301,7 @@ class MenuCrous(commands.Bot):
 
     @tasks.loop(minutes=30)
     async def surveille_edt(self) -> None:
-        """Cours des 14 prochains jours déplacés / ajoutés / annulés."""
+        """Cours des 31 prochains jours déplacés / ajoutés / annulés."""
         now = maintenant()
         if now.hour < 7 or now.hour >= 23:
             return
@@ -704,7 +704,7 @@ async def config_edt_jour(inter: discord.Interaction, salon: discord.TextChannel
             "Aperçu : `/edt jour`. Tout voir : `/config voir`.", ephemeral=True)
 
 
-@config_group.command(name="edt-modifs", description="Annoncer les cours déplacés / ajoutés / annulés (14 prochains jours)")
+@config_group.command(name="edt-modifs", description="Annoncer les cours déplacés / ajoutés / annulés (31 prochains jours)")
 @app_commands.describe(salon="Salon où poster (défaut : celui-ci)")
 async def config_edt_modifs(inter: discord.Interaction, salon: discord.TextChannel | None = None) -> None:
     r = await _regle_edt(inter, "modifs", salon, None, "07:30")
@@ -809,7 +809,7 @@ async def config_voir(inter: discord.Interaction) -> None:
         elif r.type == "jour":
             quand = f"à **{r.heure}** les jours de cours"
         else:
-            quand = "dès qu'un cours change (14 prochains jours)"
+            quand = "dès qu'un cours change (31 prochains jours)"
         lignes.append((r.actif, f"{etat(r.actif)} **{TYPES_EDT[r.type]}** → <#{r.channel_id}> {quand}"
                        f"{dernier(r.dernier_envoi) if r.type != 'modifs' else ''}"))
     n = await bot.db.notes_config(gid)

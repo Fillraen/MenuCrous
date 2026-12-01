@@ -140,14 +140,14 @@ def de_la_semaine(cours: list[Cours], d: date) -> dict[date, list[Cours]]:
 
 
 # ── Détection des modifications sur les prochains jours ─────────────────────────────────
-HORIZON_JOURS = 14
+HORIZON_JOURS = 31
 
 
 def instantane(cours: list[Cours], depuis: date) -> dict:
     fin = depuis + timedelta(days=HORIZON_JOURS)
     return {"fin": fin.isoformat(), "cours": {
         c.uid: {"e": c.empreinte(), "debut": c.debut.isoformat(), "fin": c.fin.isoformat(),
-                "titre": c.titre, "salle": c.salle}
+                "titre": c.titre, "salle": c.salle, "profs": list(c.profs)}
         for c in cours if depuis <= c.jour < fin
     }}
 
@@ -158,11 +158,27 @@ class Changement:
     titre: str
     avant: dict | None
     apres: Cours | None
+    champs: tuple[str, ...] = ()  # modification : "horaire", "salle", "profs", "titre"
+
+
+def _differences(old: dict, c: Cours) -> tuple[str, ...]:
+    """Champs réellement changés. « profs » n'est comparé que si l'ancien relevé le connaît
+    (relevés d'avant son ajout : sinon tous les cours sortiraient « modifiés » une fois)."""
+    out = []
+    if old["debut"] != c.debut.isoformat() or old["fin"] != c.fin.isoformat():
+        out.append("horaire")
+    if old["salle"] != c.salle:
+        out.append("salle")
+    if "profs" in old and tuple(old["profs"]) != c.profs:
+        out.append("profs")
+    if old["titre"] != c.titre:
+        out.append("titre")
+    return tuple(out)
 
 
 def changements(snap: dict, cours: list[Cours], depuis: date) -> list[Changement]:
     """Différences avec le relevé précédent, limitées à la fenêtre que ce relevé couvrait
-    (un cours qui entre simplement dans la fenêtre de 14 jours n'est pas un « ajout »)."""
+    (un cours qui entre simplement dans la fenêtre de 31 jours n'est pas un « ajout »)."""
     avant: dict[str, dict] = snap.get("cours", {})
     fin_avant = date.fromisoformat(snap["fin"])
     apres = {c.uid: c for c in cours if depuis <= c.jour < depuis + timedelta(days=HORIZON_JOURS)}
@@ -172,14 +188,15 @@ def changements(snap: dict, cours: list[Cours], depuis: date) -> list[Changement
         if old is None:
             if c.jour < fin_avant:
                 out.append(Changement("ajout", c.titre, None, c))
-        elif old["e"] != c.empreinte():
-            out.append(Changement("modification", c.titre, old, c))
+        elif diff := _differences(old, c):
+            out.append(Changement("modification", c.titre, old, c, diff))
     for uid, old in avant.items():
         if uid in apres or datetime.fromisoformat(old["debut"]).date() < depuis:
             continue
         ailleurs = next((c for c in cours if c.uid == uid), None)
         if ailleurs:  # déplacé au-delà de la fenêtre
-            out.append(Changement("modification", ailleurs.titre, old, ailleurs))
+            out.append(Changement("modification", ailleurs.titre, old, ailleurs,
+                                  _differences(old, ailleurs) or ("horaire",)))
         else:  # disparu du flux alors qu'il n'était pas encore passé
             out.append(Changement("annulation", old["titre"], old, None))
     return out

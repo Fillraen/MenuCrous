@@ -7,7 +7,7 @@ Bot Discord qui :
 - prévient quand une **nouvelle note** apparaît sur Mon Dossier Web (INSA Lyon) : seulement
   le nom de la matière, jamais la note ;
 - poste l'**emploi du temps** (ADE INSA) : récap de la semaine le lundi et/ou cours du jour,
-  et prévient quand un cours des 14 prochains jours est déplacé, ajouté ou annulé ;
+  et prévient quand un cours des 31 prochains jours est déplacé, ajouté ou annulé ;
 - sert une petite page web des menus de la semaine (+ API JSON).
 
 Il s'installe **sur un serveur** (envois automatiques, `/config`) **et sur un compte
@@ -35,7 +35,7 @@ les desserts sous « Plat végétarien »).
 | `/edt semaine [quand]` | partout | **Image** de la semaine (grille lundi → vendredi), cette semaine, la suivante ou dans 2 semaines |
 | `/config edt-semaine salon: heure: jour:` | serveur | Image de la semaine, un jour par semaine (samedi/dimanche = semaine suivante) |
 | `/config edt-jour salon: heure:` | serveur | Cours du jour, chaque matin où il y a cours |
-| `/config edt-modifs salon:` | serveur | Cours déplacés / ajoutés / annulés (14 prochains jours) |
+| `/config edt-modifs salon:` | serveur | Cours déplacés / ajoutés / annulés (31 prochains jours) |
 | `/config edt-stop quoi:` | serveur | Coupe l'une des trois (ou tout l'EDT) |
 | `/config voir` | serveur | **Toutes** les configs du serveur : actives, arrêtées, pas encore faites |
 | `/notes verifier` | partout | Relève les notes maintenant et annonce les nouvelles (matière seulement) |
@@ -52,7 +52,7 @@ l'heure prévue, l'envoi est rattrapé (jusqu'à 3 h de retard).
 
 `EDT_ICS_URL` = lien iCal personnel d'ADE (`https://ade-outils.insa-lyon.fr/ADE-Cal:~login!2026-2027:<jeton>`),
 pas de connexion à faire : **le jeton est dans l'URL, à garder secret**. Le flux est relu
-(cache 30 min) ; toutes les 30 min entre 7 h et 23 h, les cours des 14 prochains jours sont
+(cache 30 min) ; toutes les 30 min entre 7 h et 23 h, les cours des 31 prochains jours sont
 comparés au relevé précédent (horaire, salle, intitulé) et les changements annoncés. Une
 semaine sans cours est affichée « période en entreprise ».
 

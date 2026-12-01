@@ -133,6 +133,36 @@ def edt_semaine_embed(jours: dict, titre: str = "") -> discord.Embed:
     return e
 
 
+def _ligne_modification(c) -> str:
+    """🔄 **BDD TP3** · mar. 2 déc.  (+ l'heure si elle n'a pas changé)
+       🕘 ~~lun. 1 déc. 09:00–11:00~~ → **mar. 2 déc. 10:00–12:00**
+       📍 ~~Salle 4IFA~~ → **Salle 501-208**   👤 ~~DUPONT~~ → **MARTIN**"""
+    a, n = c.avant, c.apres
+    deb, fin = datetime.fromisoformat(a["debut"]), datetime.fromisoformat(a["fin"])
+    champs = c.champs or ("horaire",)
+    tete = f"🔄 **{a['titre']}** · {jour_fr(n.jour)}"
+    if "horaire" not in champs:  # l'heure est déjà sur la ligne 🕘 sinon
+        tete += f" {_h(n.debut)}–{_h(n.fin)}"
+    if "horaire" not in champs and "salle" not in champs and n.salle:
+        tete += f" · {_salle_courte(n.salle).split(' (')[0]}"
+    details = []
+    if "horaire" in champs:
+        avant = (f"{_h(deb)}–{_h(fin)}" if deb.date() == n.jour else
+                 f"{jour_fr(deb.date())} {_h(deb)}–{_h(fin)}")
+        apres = (f"{_h(n.debut)}–{_h(n.fin)}" if deb.date() == n.jour else
+                 f"{jour_fr(n.jour)} {_h(n.debut)}–{_h(n.fin)}")
+        details.append(f"🕘 Horaire : ~~{avant}~~ → **{apres}**")
+    if "salle" in champs:
+        details.append(f"📍 Salle : ~~{_salle_courte(a['salle']) or 'aucune'}~~ → "
+                       f"**{_salle_courte(n.salle) or 'aucune'}**")
+    if "profs" in champs:
+        details.append(f"👤 Prof : ~~{', '.join(a.get('profs') or []) or 'aucun'}~~ → "
+                       f"**{', '.join(n.profs) or 'aucun'}**")
+    if "titre" in champs:
+        details.append(f"🏷️ Intitulé : ~~{a['titre']}~~ → **{n.titre}**")
+    return tete + "\n" + "\n".join(f"└ {d}" for d in details)
+
+
 def edt_changements_embed(chg: list) -> discord.Embed:
     lignes = []
     for c in chg[:25]:
@@ -141,19 +171,11 @@ def edt_changements_embed(chg: list) -> discord.Embed:
             lignes.append(f"➕ **{n.titre}** ajouté : {jour_fr(n.jour)} {_h(n.debut)}–{_h(n.fin)}"
                           + (f" · {_salle_courte(n.salle).split(' (')[0]}" if n.salle else ""))
         elif c.nature == "annulation":
-            deb = datetime.fromisoformat(c.avant["debut"])
-            lignes.append(f"❌ **{c.titre}** du {jour_fr(deb.date())} {_h(deb)} n'apparaît plus")
+            deb, fin = datetime.fromisoformat(c.avant["debut"]), datetime.fromisoformat(c.avant["fin"])
+            lignes.append(f"❌ **{c.titre}** du {jour_fr(deb.date())} {_h(deb)}–{_h(fin)} n'apparaît plus"
+                          + (f" · {_salle_courte(c.avant['salle']).split(' (')[0]}" if c.avant.get("salle") else ""))
         else:
-            a, n = c.avant, c.apres
-            deb = datetime.fromisoformat(a["debut"])
-            quoi = []
-            if a["debut"] != n.debut.isoformat() or a["fin"] != n.fin.isoformat():
-                quoi.append(f"{jour_fr(deb.date())} {_h(deb)} → **{jour_fr(n.jour)} {_h(n.debut)}–{_h(n.fin)}**")
-            if a["salle"] != n.salle:
-                quoi.append(f"salle → **{_salle_courte(n.salle) or '?'}**")
-            if a["titre"] != n.titre:
-                quoi.append(f"devient **{n.titre}**")
-            lignes.append(f"🔄 **{a['titre']}** : " + ", ".join(quoi or ["modifié"]))
-    desc = "\n".join(lignes)
+            lignes.append(_ligne_modification(c))
+    desc = "\n\n".join(lignes)
     return discord.Embed(title="📌 Emploi du temps modifié", color=0xF39C12,
-                         description=desc[:4000]).set_footer(text="Sur les 14 prochains jours")
+                         description=desc[:4000]).set_footer(text="Sur les 31 prochains jours")
