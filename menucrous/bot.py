@@ -81,6 +81,7 @@ class MenuCrous(commands.Bot):
         self.sws_jetons: dict = {}  # jeton de la page de dessin → (user_id, expiration)
         self.notes_etat: dict = {"dernier_passage": None, "erreur": None, "nb": 0}
         self.notes_lock = asyncio.Lock()
+        self._japonais_off: set[int] | None = None
         # 2FA : code attendu du propriétaire (/notes code), et pause du relevé auto tant
         # qu'un code a été demandé sans réponse (pour ne pas le harceler toutes les 30 min).
         self.code_attendu: asyncio.Future[str] | None = None
@@ -125,8 +126,21 @@ class MenuCrous(commands.Bot):
         await self._config_initiale()
         await self.change_presence(activity=discord.Game("/menu · /aide"))
 
+    async def japonais_off(self) -> set[int]:
+        """Serveurs où l'easter egg japonais est coupé (/config japonais), gardé en mémoire."""
+        if self._japonais_off is None:
+            self._japonais_off = set(await self.db.get_json("japonais_off", []))
+        return self._japonais_off
+
+    async def set_japonais(self, guild_id: int, actif: bool) -> None:
+        off = await self.japonais_off()
+        (off.discard if actif else off.add)(guild_id)
+        await self.db.set_json("japonais_off", sorted(off))
+
     async def on_message(self, message: discord.Message) -> None:
         if self.settings.secret_romaji:
+            if message.guild and message.guild.id in await self.japonais_off():
+                return
             from .secret import sur_message
 
             try:
@@ -786,6 +800,20 @@ async def config_notes_stop(inter: discord.Interaction) -> None:
     await inter.response.send_message("🛑 Annonces de notes coupées sur ce serveur.", ephemeral=True)
 
 
+@config_group.command(name="japonais", description="Activer / désactiver les réponses en japonais (easter egg) sur ce serveur")
+@app_commands.describe(actif="True : le bot répond aux mots japonais · False : il ne répond plus")
+async def config_japonais(inter: discord.Interaction, actif: bool) -> None:
+    bot = _bot(inter)
+    await bot.set_japonais(inter.guild_id, actif)
+    extra = ""
+    if actif and not bot.settings.secret_romaji:
+        extra = "\n⚠️ L'easter egg est désactivé sur tout le bot (`SECRET_ROMAJI` absent) : rien ne changera."
+    await inter.response.send_message(
+        ("✅ Réponses en japonais réactivées sur ce serveur." if actif else
+         "🔇 Réponses en japonais désactivées sur ce serveur. `/config japonais actif:True` pour les remettre.")
+        + extra, ephemeral=True)
+
+
 @config_group.command(name="voir", description="Toutes les configs de ce serveur (actives et arrêtées)")
 async def config_voir(inter: discord.Interaction) -> None:
     bot = _bot(inter)
@@ -841,6 +869,8 @@ async def config_voir(inter: discord.Interaction) -> None:
         f"EDT : {'lien ADE configuré' if bot.settings.edt_ics_url else 'désactivé (EDT_ICS_URL absent)'}",
         f"SoWeSign : {'activé' if bot.settings.sws_secret else 'désactivé'}",
     ]
+    if bot.settings.secret_romaji:
+        sources.append(f"Japonais : {'coupé' if gid in await bot.japonais_off() else 'activé'} (/config japonais)")
     e.set_footer(text=" · ".join(sources))
     await inter.response.send_message(embed=e, ephemeral=True)
 

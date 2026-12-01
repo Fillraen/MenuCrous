@@ -38,6 +38,7 @@ les desserts sous « Plat végétarien »).
 | `/config edt-modifs salon:` | serveur | Cours déplacés / ajoutés / annulés (31 prochains jours) |
 | `/config edt-stop quoi:` | serveur | Coupe l'une des trois (ou tout l'EDT) |
 | `/config voir` | serveur | **Toutes** les configs du serveur : actives, arrêtées, pas encore faites |
+| `/config japonais actif:` | serveur | Couper (`False`) ou remettre (`True`) les réponses en japonais sur ce serveur |
 | `/notes verifier` | partout | Relève les notes maintenant et annonce les nouvelles (matière seulement) |
 | `/notes statut` | partout | Dernier relevé, prochain, dernière erreur |
 | `/notes code <code>` | partout, **propriétaire** | Donne le code 2FA demandé en MP |
