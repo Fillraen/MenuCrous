@@ -135,11 +135,16 @@ class ASigner:
         return f"{self.nature}:{self.id}"
 
 
+def _heure(d: str, h: str) -> datetime:
+    # L'appli fait new Date(date + "T" + start) : « start » porte son décalage (UTC, ex.
+    # « 09:00:00+00:00 » pour un cours à 10 h l'hiver). On le respecte au lieu de l'écraser.
+    dt = datetime.fromisoformat(f"{d}T{h}")
+    return dt.astimezone(TZ) if dt.tzinfo else dt.replace(tzinfo=TZ)
+
+
 def _cours_dates(c: dict) -> tuple[datetime, datetime]:
     d = c.get("date", "")[:10]
-    deb = datetime.fromisoformat(f"{d}T{c.get('start', '00:00:00')}").replace(tzinfo=TZ)
-    fin = datetime.fromisoformat(f"{d}T{c.get('end', '00:00:00')}").replace(tzinfo=TZ)
-    return deb, fin
+    return _heure(d, c.get("start") or "00:00:00"), _heure(d, c.get("end") or "00:00:00")
 
 
 def _a_document(c: dict) -> bool:
